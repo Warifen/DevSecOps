@@ -14,11 +14,11 @@ export default function EditEntry() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    let active = true;
     async function load() {
       try {
-        const { data: entries } = await api.get('/vault');
-        const entry = entries.find(e => e.id === parseInt(id));
-        if (!entry) { navigate('/'); return; }
+        const { data: entry } = await api.get(`/vault/${id}`);
+        if (!active) return;
         setForm({
           site_name: entry.site_name,
           site_url: entry.site_url || '',
@@ -32,6 +32,7 @@ export default function EditEntry() {
       }
     }
     load();
+    return () => { active = false; };
   }, [id, navigate]);
 
   const set = (key) => (e) => setForm(f => ({ ...f, [key]: e.target.value }));
@@ -42,7 +43,7 @@ export default function EditEntry() {
     setLoading(true);
     try {
       const payload = { ...form };
-      if (!payload.password) delete payload.password; // keep existing if blank
+      if (!payload.password) delete payload.password;
       await api.put(`/vault/${id}`, payload);
       navigate('/');
     } catch (err) {

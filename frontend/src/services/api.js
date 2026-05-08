@@ -5,13 +5,15 @@ const api = axios.create({
   timeout: 10000,
 });
 
-// Intercept 401 — token expired
+let onUnauthorized = null;
+export function setUnauthorizedHandler(fn) { onUnauthorized = fn; }
+
 api.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
-      // Clear auth header on expiry; App will redirect via ProtectedRoute
       delete api.defaults.headers.common['Authorization'];
+      if (onUnauthorized) onUnauthorized();
     }
     return Promise.reject(err);
   },

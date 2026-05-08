@@ -3,27 +3,43 @@ const { body, param } = require('express-validator');
 const authenticate = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const {
-  listEntries, getDecryptedPassword, createEntry, updateEntry, deleteEntry,
+  listEntries, getEntry, getDecryptedPassword,
+  createEntry, updateEntry, deleteEntry,
 } = require('../controllers/vault.controller');
 
-// All vault routes require a valid JWT
 router.use(authenticate);
 
-const entryRules = [
+// Custom URL validator that allows empty string
+const optionalUrl = (value) => {
+  if (!value || value.trim() === '') return true;
+  try { new URL(value); return true; } catch { throw new Error('Invalid URL'); }
+};
+
+const createRules = [
   body('site_name').trim().notEmpty().withMessage('site_name is required').isLength({ max: 255 }),
-  body('site_url').optional().isURL().withMessage('Invalid URL').isLength({ max: 500 }),
-  body('username').optional().trim().isLength({ max: 255 }),
-  body('password').trim().notEmpty().withMessage('password is required'),
-  body('category').optional().trim().isLength({ max: 100 }),
-  body('notes').optional().trim().isLength({ max: 2000 }),
+  body('site_url').optional({ checkFalsy: true }).custom(optionalUrl).isLength({ max: 500 }),
+  body('username').optional({ checkFalsy: true }).trim().isLength({ max: 255 }),
+  body('password').notEmpty().withMessage('password is required'),
+  body('category').optional({ checkFalsy: true }).trim().isLength({ max: 100 }),
+  body('notes').optional({ checkFalsy: true }).trim().isLength({ max: 2000 }),
+];
+
+const updateRules = [
+  body('site_name').trim().notEmpty().withMessage('site_name is required').isLength({ max: 255 }),
+  body('site_url').optional({ checkFalsy: true }).custom(optionalUrl).isLength({ max: 500 }),
+  body('username').optional({ checkFalsy: true }).trim().isLength({ max: 255 }),
+  body('password').optional({ checkFalsy: true }).isLength({ min: 1 }),
+  body('category').optional({ checkFalsy: true }).trim().isLength({ max: 100 }),
+  body('notes').optional({ checkFalsy: true }).trim().isLength({ max: 2000 }),
 ];
 
 const idParam = param('id').isInt({ min: 1 }).withMessage('Invalid id');
 
 router.get('/', listEntries);
+router.get('/:id', [idParam, validate], getEntry);
 router.get('/:id/password', [idParam, validate], getDecryptedPassword);
-router.post('/', [...entryRules, validate], createEntry);
-router.put('/:id', [idParam, ...entryRules.map(r => r.optional()), validate], updateEntry);
+router.post('/', [...createRules, validate], createEntry);
+router.put('/:id', [idParam, ...updateRules, validate], updateEntry);
 router.delete('/:id', [idParam, validate], deleteEntry);
 
 module.exports = router;

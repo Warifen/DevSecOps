@@ -11,4 +11,22 @@ const pool = mysql.createPool({
   queueLimit: 0,
 });
 
+// Verify connectivity at startup, with retry — DB container may be slow to accept connections
+async function waitForDb(maxAttempts = 30, delayMs = 2000) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const conn = await pool.getConnection();
+      await conn.ping();
+      conn.release();
+      console.log(`[db] Connected to MariaDB (attempt ${attempt})`);
+      return;
+    } catch (err) {
+      console.log(`[db] Connection attempt ${attempt}/${maxAttempts} failed: ${err.code || err.message}`);
+      if (attempt === maxAttempts) throw err;
+      await new Promise(r => setTimeout(r, delayMs));
+    }
+  }
+}
+
 module.exports = pool;
+module.exports.waitForDb = waitForDb;

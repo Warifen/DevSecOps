@@ -1,12 +1,23 @@
-import { createContext, useContext, useState, useCallback } from 'react';
-import api from '../services/api';
+import { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import api, { setUnauthorizedHandler } from '../services/api';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  // Token stored in memory only — never in localStorage
   const [token, setToken] = useState(null);
   const [user, setUser] = useState(null);
+
+  const logout = useCallback(() => {
+    setToken(null);
+    setUser(null);
+    delete api.defaults.headers.common['Authorization'];
+  }, []);
+
+  // Wire up axios 401 interceptor → auto logout when token expires
+  useEffect(() => {
+    setUnauthorizedHandler(logout);
+    return () => setUnauthorizedHandler(null);
+  }, [logout]);
 
   const login = useCallback(async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password });
@@ -20,12 +31,6 @@ export function AuthProvider({ children }) {
     setToken(data.token);
     setUser({ email });
     api.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
-  }, []);
-
-  const logout = useCallback(() => {
-    setToken(null);
-    setUser(null);
-    delete api.defaults.headers.common['Authorization'];
   }, []);
 
   return (

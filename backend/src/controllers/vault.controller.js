@@ -15,6 +15,22 @@ async function listEntries(req, res) {
   }
 }
 
+async function getEntry(req, res) {
+  const { id } = req.params;
+  try {
+    const [rows] = await pool.query(
+      `SELECT id, site_name, site_url, username, category, notes, created_at, updated_at
+       FROM vault_entries WHERE id = ? AND user_id = ?`,
+      [id, req.userId],
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'Entry not found' });
+    return res.json(rows[0]);
+  } catch (err) {
+    console.error('getEntry error:', err);
+    return res.status(500).json({ error: 'Failed to fetch entry' });
+  }
+}
+
 async function getDecryptedPassword(req, res) {
   const { id } = req.params;
   try {
@@ -22,9 +38,7 @@ async function getDecryptedPassword(req, res) {
       'SELECT encrypted_password, iv, auth_tag FROM vault_entries WHERE id = ? AND user_id = ?',
       [id, req.userId],
     );
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Entry not found' });
-    }
+    if (rows.length === 0) return res.status(404).json({ error: 'Entry not found' });
     const { encrypted_password, iv, auth_tag } = rows[0];
     const plaintext = decrypt(encrypted_password, iv, auth_tag);
     return res.json({ password: plaintext });
@@ -56,17 +70,14 @@ async function updateEntry(req, res) {
   const { id } = req.params;
   const { site_name, site_url, username, password, notes, category } = req.body;
   try {
-    // Verify ownership
     const [rows] = await pool.query(
       'SELECT id FROM vault_entries WHERE id = ? AND user_id = ?',
       [id, req.userId],
     );
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Entry not found' });
-    }
+    if (rows.length === 0) return res.status(404).json({ error: 'Entry not found' });
 
     let query, params;
-    if (password) {
+    if (password && password.trim() !== '') {
       const { encryptedPassword, iv, authTag } = encrypt(password);
       query = `UPDATE vault_entries SET
         site_name=?, site_url=?, username=?, encrypted_password=?, iv=?, auth_tag=?,
@@ -98,9 +109,7 @@ async function deleteEntry(req, res) {
       'DELETE FROM vault_entries WHERE id = ? AND user_id = ?',
       [id, req.userId],
     );
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'Entry not found' });
-    }
+    if (result.affectedRows === 0) return res.status(404).json({ error: 'Entry not found' });
     return res.json({ message: 'Entry deleted' });
   } catch (err) {
     console.error('deleteEntry error:', err);
@@ -108,4 +117,4 @@ async function deleteEntry(req, res) {
   }
 }
 
-module.exports = { listEntries, getDecryptedPassword, createEntry, updateEntry, deleteEntry };
+module.exports = { listEntries, getEntry, getDecryptedPassword, createEntry, updateEntry, deleteEntry };
