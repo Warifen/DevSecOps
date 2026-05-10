@@ -1,3 +1,146 @@
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/space-grotesk/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ───────────────────────────────────────────── Base */
+:root {
+  color-scheme: dark;
+  --bg: #05060a;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: #e5e7eb;
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #0a0b13; }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #4f46e5, #06b6d4);
+  border-radius: 10px;
+  border: 2px solid #0a0b13;
+}
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #6366ff, #22d3ee); }
+
+/* ───────────────────────────────────────────── Components */
+@layer components {
+  /* Glassmorphic card */
+  .glass {
+    @apply bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] shadow-glass;
+  }
+  .glass-strong {
+    @apply bg-white/[0.05] backdrop-blur-2xl border border-white/[0.1] shadow-glass;
+  }
+
+  /* Gradient text */
+  .text-gradient {
+    background: linear-gradient(120deg, #fff 0%, #a3aaff 40%, #22d3ee 70%, #ec4899 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: gradient 6s ease infinite;
+  }
+
+  /* Glow border button */
+  .btn-glow {
+    @apply relative inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-medium text-white overflow-hidden transition-all duration-300;
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    box-shadow: 0 10px 30px -10px rgba(79,70,229,0.6), inset 0 1px 0 rgba(255,255,255,0.15);
+  }
+  .btn-glow:hover {
+    box-shadow: 0 15px 45px -10px rgba(99,102,255,0.8), inset 0 1px 0 rgba(255,255,255,0.2);
+    transform: translateY(-1px);
+  }
+  .btn-glow::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,0.25) 50%, transparent 70%);
+    background-size: 200% 100%;
+    background-position: -100% 0;
+    transition: background-position 0.6s ease;
+  }
+  .btn-glow:hover::before { background-position: 200% 0; }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-medium text-gray-300 bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] hover:text-white transition-all duration-200;
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-medium text-rose-300 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/20 hover:text-rose-200 transition-all duration-200;
+  }
+
+  /* Input field */
+  .field {
+    @apply w-full bg-white/[0.04] text-white placeholder-gray-500 border border-white/[0.08] rounded-xl px-4 py-3 outline-none transition-all duration-200;
+  }
+  .field:focus {
+    @apply border-accent-500/60 bg-white/[0.06];
+    box-shadow: 0 0 0 4px rgba(99,102,255,0.12);
+  }
+
+  /* Badge / chip */
+  .chip {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium tracking-wide uppercase backdrop-blur;
+  }
+
+  /* Section label */
+  .label {
+    @apply block text-xs font-medium tracking-wider uppercase text-gray-400 mb-1.5;
+  }
+
+  /* Animated gradient border (for cards) */
+  .bordered-glow {
+    position: relative;
+    border-radius: 1.25rem;
+  }
+  .bordered-glow::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, rgba(99,102,255,0.5), rgba(34,211,238,0.5), rgba(236,72,153,0.5));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    pointer-events: none;
+  }
+  .bordered-glow:hover::before { opacity: 1; }
+}
+
+/* ───────────────────────────────────────────── Selection */
+::selection {
+  background: rgba(99,102,255,0.4);
+  color: #fff;
+}
+
+/* ───────────────────────────────────────────── Utilities */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Reduced motion respect */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
