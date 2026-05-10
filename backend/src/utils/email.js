@@ -1,46 +1,100 @@
+/**
+ * Email transport — supports two paths:
+ *   1) Brevo HTTPS API (preferred — port 443, no SMTP outbound needed)
+ *      → set BREVO_API_KEY (starts with xkeysib-)
+ *   2) Generic SMTP via nodemailer (fallback)
+ *      → set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS
+ *
+ * If neither is configured, codes/links are logged to stdout (dev mode).
+ */
+
 const nodemailer = require('nodemailer');
 
-let transporter = null;
+let smtpTransporter = null;
 let initialized = false;
+let mode = 'none'; // 'api' | 'smtp' | 'none'
 
 function init() {
   if (initialized) return;
   initialized = true;
 
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
-  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
-    console.warn('[email] SMTP not configured — emails will be logged to stdout only');
+  if (process.env.BREVO_API_KEY) {
+    mode = 'api';
+    console.log('[email] Brevo HTTP API ready');
     return;
   }
 
-  transporter = nodemailer.createTransport({
-    host: SMTP_HOST,
-    port: parseInt(SMTP_PORT) || 587,
-    secure: parseInt(SMTP_PORT) === 465,
-    auth: { user: SMTP_USER, pass: SMTP_PASS },
-  });
+  const { SMTP_HOST, SMTP_USER, SMTP_PASS } = process.env;
+  if (SMTP_HOST && SMTP_USER && SMTP_PASS) {
+    smtpTransporter = nodemailer.createTransport({
+      host: SMTP_HOST,
+      port: parseInt(process.env.SMTP_PORT) || 587,
+      secure: parseInt(process.env.SMTP_PORT) === 465,
+      auth: { user: SMTP_USER, pass: SMTP_PASS },
+    });
+    smtpTransporter.verify()
+      .then(() => { mode = 'smtp'; console.log(`[email] SMTP ready (${SMTP_HOST})`); })
+      .catch((e) => console.error('[email] SMTP verify failed:', e.message));
+    mode = 'smtp';
+    return;
+  }
 
-  transporter.verify()
-    .then(() => console.log(`[email] SMTP ready (${SMTP_HOST}:${SMTP_PORT})`))
-    .catch((e) => console.error('[email] SMTP verify failed:', e.message));
+  console.warn('[email] No transport configured — emails will be logged to stdout');
 }
 
 async function send({ to, subject, html, text }) {
   init();
-  const from = process.env.SMTP_FROM || `Vault <noreply@${(process.env.FRONTEND_URL || 'localhost').replace(/^https?:\/\//, '')}>`;
+  const fromRaw = process.env.SMTP_FROM || `Vault <noreply@${(process.env.FRONTEND_URL || 'localhost').replace(/^https?:\/\//, '')}>`;
+  // Parse "Name <email@host>" or just "email@host"
+  const match = fromRaw.match(/^(.+?)\s*<\s*(.+@.+?)\s*>$/);
+  const fromName = match ? match[1].replace(/^["']|["']$/g, '').trim() : 'Vault';
+  const fromEmail = match ? match[2].trim() : fromRaw.trim();
 
-  if (!transporter) {
-    console.log('───────────────────────────────────────────────');
-    console.log(`[email] (no SMTP) → would send to ${to}`);
-    console.log(`        subject: ${subject}`);
-    console.log(`        ${text || html.replace(/<[^>]+>/g, '').slice(0, 200)}`);
-    console.log('───────────────────────────────────────────────');
-    return { devMode: true };
+  if (mode === 'api') {
+    return sendViaApi({ to, subject, html, text, fromName, fromEmail });
+  }
+  if (mode === 'smtp' && smtpTransporter) {
+    const info = await smtpTransporter.sendMail({
+      from: `"${fromName}" <${fromEmail}>`,
+      to, subject, html, text,
+    });
+    console.log(`[email] (smtp) sent → ${to} (${info.messageId})`);
+    return info;
   }
 
-  const info = await transporter.sendMail({ from, to, subject, html, text });
-  console.log(`[email] sent → ${to} (${info.messageId})`);
-  return info;
+  // Fallback — log
+  console.log('───────────────────────────────────────────────');
+  console.log(`[email] (no transport) → ${to}`);
+  console.log(`        subject: ${subject}`);
+  console.log(`        ${(text || '').slice(0, 250)}`);
+  console.log('───────────────────────────────────────────────');
+  return { devMode: true };
+}
+
+async function sendViaApi({ to, subject, html, text, fromName, fromEmail }) {
+  const payload = {
+    sender: { name: fromName, email: fromEmail },
+    to: [{ email: to }],
+    subject,
+    htmlContent: html,
+    textContent: text,
+  };
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'api-key': process.env.BREVO_API_KEY,
+      'Accept': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const txt = await res.text();
+    throw new Error(`Brevo API ${res.status}: ${txt}`);
+  }
+  const data = await res.json();
+  console.log(`[email] (api) sent → ${to} (${data.messageId || 'ok'})`);
+  return data;
 }
 
 // ── Templates ────────────────────────────────────────────

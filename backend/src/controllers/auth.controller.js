@@ -58,12 +58,12 @@ async function login(req, res) {
       [codeHash, expires, user.id],
     );
 
-    // Send code (await but don't fail login if email delivery fails — code is logged)
-    try {
-      await send2FACode(user.email, code);
-    } catch (e) {
-      console.error('[2fa] email send failed:', e.message);
-    }
+    // Fire-and-forget email send — never block the response on SMTP/API latency.
+    // The code is already persisted in DB, and on failure it will at least be
+    // visible in stdout via the email module's logger fallback.
+    send2FACode(user.email, code).catch(e =>
+      console.error('[2fa] email send failed:', e.message)
+    );
 
     // Short-lived challenge token (proves user passed step 1)
     const challengeToken = jwt.sign(
@@ -160,11 +160,9 @@ async function forgotPassword(req, res) {
     const baseUrl = process.env.FRONTEND_URL || 'http://localhost';
     const link = `${baseUrl.replace(/\/$/, '')}/reset-password?token=${token}`;
 
-    try {
-      await sendResetLink(user.email, link);
-    } catch (e) {
-      console.error('[reset] email send failed:', e.message);
-    }
+    sendResetLink(user.email, link).catch(e =>
+      console.error('[reset] email send failed:', e.message)
+    );
 
     return res.json({ message: 'Si ce compte existe, un email a été envoyé.' });
   } catch (err) {

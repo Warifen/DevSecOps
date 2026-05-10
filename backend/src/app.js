@@ -8,6 +8,10 @@ const vaultRoutes = require('./routes/vault.routes');
 
 const app = express();
 
+// Trust the first proxy (Nginx in the frontend container) so X-Forwarded-For
+// is honored and rate-limiter sees real client IPs.
+app.set('trust proxy', 1);
+
 // Security headers
 app.use(helmet());
 
