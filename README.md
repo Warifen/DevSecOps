@@ -2,6 +2,8 @@
 
 Coffre-fort de mots de passe sécurisé. Projet final du module DevSecOps.
 
+🌐 **Live demo** : https://devsecopsfinal.duckdns.org
+
 ## Architecture
 
 ```
@@ -135,13 +137,49 @@ curl -X POST http://localhost/api/vault \
 curl -H "Authorization: Bearer $TOKEN" http://localhost/api/vault
 ```
 
+## Production HTTPS deployment
+
+Live à `https://devsecopsfinal.duckdns.org` (AWS EC2, eu-north-1).
+
+- **TLS** : Let's Encrypt (auto-renew tous les 60 jours via cron + deploy-hook)
+- **Validation** : DNS-01 challenge via DuckDNS API (aucun port 80 nécessaire)
+- **Ports ouverts dans le SG AWS** : 22 (SSH) + 443 (HTTPS) — c'est tout
+- **TLS 1.0/1.1 rejetés**, TLS 1.2 et 1.3 uniquement
+- **HSTS** : `max-age=31536000` strict
+
+Setup résumé sur le serveur :
+```bash
+# Certbot dans un venv Python
+sudo python3 -m venv /opt/certbot
+sudo /opt/certbot/bin/pip install certbot certbot-dns-duckdns
+sudo ln -sf /opt/certbot/bin/certbot /usr/local/bin/certbot
+
+# Credentials DuckDNS
+echo "dns_duckdns_token = <YOUR_TOKEN>" | sudo tee /etc/letsencrypt/duckdns.ini
+sudo chmod 600 /etc/letsencrypt/duckdns.ini
+
+# Émission du cert
+sudo certbot certonly \
+  --authenticator dns-duckdns \
+  --dns-duckdns-credentials /etc/letsencrypt/duckdns.ini \
+  --dns-duckdns-propagation-seconds 30 \
+  -d devsecopsfinal.duckdns.org
+
+# Auto-renewal
+sudo tee /etc/cron.d/certbot-renew <<'CRON'
+0 3,15 * * * root /opt/certbot/bin/certbot renew --quiet --deploy-hook "cd /home/ec2-user/DevSecOps && /usr/bin/docker compose restart frontend"
+CRON
+```
+
+Le conteneur frontend monte `/etc/letsencrypt:/etc/letsencrypt:ro` pour lire le cert.
+
 ## Roadmap
 
 - [x] Backend + frontend + DB Dockerisés
 - [x] Auth JWT + chiffrement AES-256-GCM
 - [x] CRUD complet
 - [x] Headers sécurité + rate limiting
-- [ ] HTTPS / TLS (certbot ou ALB en prod)
+- [x] HTTPS / TLS (Let's Encrypt + DNS-01 via DuckDNS)
 - [ ] Infra Terraform AWS (VPC, EC2, SG)
 - [ ] CI/CD pipeline avec scan SAST/DAST
 - [ ] Backups automatiques de la DB
