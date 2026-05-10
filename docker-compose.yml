@@ -4,7 +4,10 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     ports:
-      - "${HOST_PORT:-80}:80"
+      - "443:443"
+    volumes:
+      # Let's Encrypt certs (read-only) — issued on host via certbot dns-duckdns
+      - /etc/letsencrypt:/etc/letsencrypt:ro
     depends_on:
       - backend
     networks:

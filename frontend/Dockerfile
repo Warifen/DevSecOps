@@ -7,16 +7,15 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Stage 2: serve with Nginx
+# Stage 2: serve with Nginx (HTTPS-only)
 FROM nginx:1.25-alpine
 
-# Remove default config
 RUN rm /etc/nginx/conf.d/default.conf
 
 COPY nginx.conf /etc/nginx/conf.d/app.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Non-root Nginx
+# Non-root nginx
 RUN chown -R nginx:nginx /usr/share/nginx/html && \
     chown -R nginx:nginx /var/cache/nginx && \
     chown -R nginx:nginx /var/log/nginx && \
@@ -25,6 +24,6 @@ RUN chown -R nginx:nginx /usr/share/nginx/html && \
 
 USER nginx
 
-EXPOSE 80
+EXPOSE 443
 
 CMD ["nginx", "-g", "daemon off;"]
