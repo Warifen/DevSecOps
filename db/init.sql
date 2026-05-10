@@ -1,10 +1,17 @@
 -- Password Manager — schema initial MariaDB
 
 CREATE TABLE IF NOT EXISTS users (
-    id          INT AUTO_INCREMENT PRIMARY KEY,
-    email       VARCHAR(255) NOT NULL UNIQUE,
-    password    VARCHAR(255) NOT NULL,
-    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    id                  INT AUTO_INCREMENT PRIMARY KEY,
+    email               VARCHAR(255) NOT NULL UNIQUE,
+    password            VARCHAR(255) NOT NULL,
+    -- 2FA email challenge
+    tfa_code_hash       VARCHAR(255) DEFAULT NULL,
+    tfa_expires         DATETIME DEFAULT NULL,
+    tfa_attempts        TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    -- Password reset
+    reset_token_hash    VARCHAR(255) DEFAULT NULL,
+    reset_expires       DATETIME DEFAULT NULL,
+    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS vault_entries (
