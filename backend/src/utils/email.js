@@ -44,6 +44,18 @@ function init() {
 
 async function send({ to, subject, html, text }) {
   init();
+
+  // Optional debug logger — set EMAIL_DEBUG=true to also log full email
+  // contents to stdout (useful when SMTP/API delivery is being set up).
+  // NEVER enable in real production.
+  if (process.env.EMAIL_DEBUG === 'true') {
+    console.log('━━━━━━━━━━━━━━━ [email DEBUG] ━━━━━━━━━━━━━━━');
+    console.log(`  to:      ${to}`);
+    console.log(`  subject: ${subject}`);
+    console.log(`  text:    ${(text || '').slice(0, 300)}`);
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+  }
+
   const fromRaw = process.env.SMTP_FROM || `Vault <noreply@${(process.env.FRONTEND_URL || 'localhost').replace(/^https?:\/\//, '')}>`;
   // Parse "Name <email@host>" or just "email@host"
   const match = fromRaw.match(/^(.+?)\s*<\s*(.+@.+?)\s*>$/);
