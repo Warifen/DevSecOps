@@ -5,7 +5,7 @@ const rateLimit = require('express-rate-limit');
 
 const authRoutes = require('./routes/auth.routes');
 const vaultRoutes = require('./routes/vault.routes');
-
+const { register, metricsMiddleware } = require('./utils/metrics');
 const app = express();
 
 // Trust the first proxy (Nginx in the frontend container) so X-Forwarded-For
@@ -23,7 +23,7 @@ app.use(cors({
 
 // Body parsing
 app.use(express.json({ limit: '10kb' }));
-
+app.use(metricsMiddleware);
 // Global rate limiter
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -41,6 +41,10 @@ app.use('/api/vault', vaultRoutes);
 // Health check
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
+app.get('/metrics', async (req, res) => {
+  res.set('Content-Type', register.contentType);
+  res.end(await register.metrics());
+});
 // 404
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 
