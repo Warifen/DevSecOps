@@ -1,0 +1,229 @@
+name: Security Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+jobs:
+
+  audit-backend:
+    name: Audit npm › Backend
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci --prefer-offline
+        working-directory: backend
+
+      - run: npm audit --audit-level=high
+        working-directory: backend
+
+  audit-frontend:
+    name: Audit npm › Frontend
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci --prefer-offline
+        working-directory: frontend
+
+      - run: npm audit --audit-level=high
+        working-directory: frontend
+
+  gitleaks:
+    name: Détection de secrets › Gitleaks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # historique complet requis pour scanner tous les commits
+
+      - name: Installer Gitleaks
+        run: |
+          curl -sSfL \
+            "https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz" \
+            | tar -xz gitleaks
+          sudo mv gitleaks /usr/local/bin/gitleaks
+
+      - name: Scanner les secrets
+        run: |
+          gitleaks detect \
+            --source . \
+            --report-format sarif \
+            --report-path gitleaks.sarif \
+            --exit-code 1
+
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: gitleaks.sarif
+          category: gitleaks
+
+  hadolint:
+    name: Lint Dockerfiles › Hadolint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: backend/Dockerfile
+          format: sarif
+          output-file: hadolint-backend.sarif
+          no-fail: true
+
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: frontend/Dockerfile
+          format: sarif
+          output-file: hadolint-frontend.sarif
+          no-fail: true
+
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: hadolint-backend.sarif
+          category: hadolint-backend
+
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: hadolint-frontend.sarif
+          category: hadolint-frontend
+
+  trivy-filesystem:
+    name: Trivy › Scan filesystem
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-fs.sarif
+          severity: HIGH,CRITICAL
+          exit-code: '0'
+
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-filesystem
+
+  build-images:
+    name: Build › Images Docker
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: docker build --tag vault-backend:${{ github.sha }} ./backend
+
+      - run: docker build --tag vault-frontend:${{ github.sha }} ./frontend
+
+      - name: Exporter les images
+        run: |
+          docker save vault-backend:${{ github.sha }}  -o backend-image.tar
+          docker save vault-frontend:${{ github.sha }} -o frontend-image.tar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docker-images-${{ github.sha }}
+          path: |
+            backend-image.tar
+            frontend-image.tar
+          retention-days: 1
+
+  trivy-images:
+    name: Trivy › Scan images Docker
+    runs-on: ubuntu-24.04
+    needs: build-images
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: docker-images-${{ github.sha }}
+
+      - run: |
+          docker load -i backend-image.tar
+          docker load -i frontend-image.tar
+
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: image
+          image-ref: vault-backend:${{ github.sha }}
+          format: sarif
+          output: trivy-backend-image.sarif
+          severity: HIGH,CRITICAL
+          exit-code: '0'
+
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: image
+          image-ref: vault-frontend:${{ github.sha }}
+          format: sarif
+          output: trivy-frontend-image.sarif
+          severity: HIGH,CRITICAL
+          exit-code: '0'
+
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy-backend-image.sarif
+          category: trivy-image-backend
+
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy-frontend-image.sarif
+          category: trivy-image-frontend
+
+  summary:
+    name: Résumé › Pipeline sécurité
+    runs-on: ubuntu-24.04
+    needs:
+      - audit-backend
+      - audit-frontend
+      - gitleaks
+      - hadolint
+      - trivy-filesystem
+      - trivy-images
+    if: always()
+    steps:
+      - name: Générer le résumé
+        run: |
+          {
+            echo "## Résumé du pipeline de sécurité"
+            echo ""
+            echo "| Outil | Catégorie | Statut |"
+            echo "|-------|-----------|--------|"
+            echo "| npm audit | Backend | ${{ needs.audit-backend.result == 'success' && '✅ OK' || '❌ Vulnérabilité détectée' }} |"
+            echo "| npm audit | Frontend | ${{ needs.audit-frontend.result == 'success' && '✅ OK' || '❌ Vulnérabilité détectée' }} |"
+            echo "| Gitleaks | Secrets | ${{ needs.gitleaks.result == 'success' && '✅ Aucun secret détecté' || '🚨 Secret(s) détecté(s) !' }} |"
+            echo "| Hadolint | Dockerfiles | ${{ needs.hadolint.result == 'success' && '✅ OK' || '⚠️ Avertissements' }} |"
+            echo "| Trivy | Filesystem | ${{ needs.trivy-filesystem.result == 'success' && '✅ Scan terminé' || '❌ Échec' }} |"
+            echo "| Trivy | Images Docker | ${{ needs.trivy-images.result == 'success' && '✅ Scan terminé' || '❌ Échec' }} |"
+            echo ""
+            echo "> Rapports SARIF disponibles dans **Security → Code scanning**."
+          } >> "$GITHUB_STEP_SUMMARY"

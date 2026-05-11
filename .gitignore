@@ -1,23 +1,44 @@
-# Secrets — NEVER commit
 .env
+.env.*
+!.env.example
 docker-compose.override.yml
 
-# Dependencies
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+*.pfx
+letsencrypt/
+
 node_modules/
 frontend/node_modules/
 backend/node_modules/
 
-# Build output
 frontend/dist/
+backend/dist/
 
-# Logs
 *.log
 npm-debug.log*
 
-# OS
+coverage/
+.nyc_output/
+
+.trivy/
+trivy-*.sarif
+*.tar
+
+prometheus_data/
+grafana_data/
+db_data/
+
 .DS_Store
 Thumbs.db
 
-# IDE
 .vscode/
 .idea/
+
+# Editor temp files
+*.swp
+*.swo
+*~

@@ -387,6 +387,61 @@ montrer qu'un projet école peut avoir un niveau de finition pro.
 
 ---
 
+## 🔄 Pipeline CI/CD & DevSecOps
+
+<p align="center">
+  <a href="https://github.com/Warifen/DevSecOps/actions/workflows/security.yml">
+    <img alt="Security Pipeline" src="https://github.com/Warifen/DevSecOps/actions/workflows/security.yml/badge.svg">
+  </a>
+</p>
+
+### Philosophie Shift-Left
+
+La sécurité est intégrée **dès le début du cycle de développement**, avant même qu'une ligne de code atteigne la production.
+Chaque `git push` déclenche automatiquement une batterie d'analyses de sécurité — c'est le principe du **shift-left** :
+détecter les vulnérabilités au plus tôt, quand elles sont faciles et peu coûteuses à corriger.
+
+### Déclencheurs du pipeline
+
+| Événement | Condition |
+|-----------|-----------|
+| `push` | Branches `main` et `develop` |
+| `pull_request` | Toute PR ouverte vers `main` |
+| `schedule` (cron) | Chaque lundi à 06:00 UTC — veille hebdomadaire indépendante des commits |
+
+### Outils intégrés
+
+| # | Outil | Catégorie | Ce qu'il détecte |
+|---|-------|-----------|------------------|
+| 1 | **npm audit** | SCA — Backend | CVE HIGH/CRITICAL dans les dépendances Node.js du backend |
+| 2 | **npm audit** | SCA — Frontend | CVE HIGH/CRITICAL dans React, Vite, Tailwind et autres libs frontend |
+| 3 | **Gitleaks** | Secret scanning | Clés API, tokens, mots de passe commités par erreur — dans le code **et tout l'historique git** |
+| 4 | **Hadolint** | IaC linting | Mauvaises pratiques dans les Dockerfiles (user non-root, image épinglée, etc.) |
+| 5 | **Trivy (filesystem)** | SAST / SCA | CVE dans les manifests + mauvaises configurations IaC du dépôt entier |
+| 6 | **Trivy (images)** | Image scanning | CVE dans les packages OS Alpine et applicatifs des images Docker buildées |
+
+### Résultats SARIF → onglet Security
+
+Tous les outils exportent leurs résultats au format **SARIF** (*Static Analysis Results Interchange Format*),
+nativement supporté par GitHub dans l'onglet **Security → Code scanning** :
+
+- Vulnérabilités triées par sévérité (CRITICAL → HIGH → MEDIUM → LOW)
+- Chaque alerte indique le fichier, la ligne, et la remédiation recommandée
+- Historique des runs pour suivre la réduction de la dette de sécurité
+
+### Mises à jour automatiques — Dependabot
+
+Le fichier `.github/dependabot.yml` configure Dependabot pour ouvrir des PRs automatiques chaque lundi :
+
+| Écosystème | Répertoire surveillé |
+|------------|----------------------|
+| npm | `/backend` |
+| npm | `/frontend` |
+| Docker | `/` (images Dockerfiles + docker-compose.yml) |
+| GitHub Actions | `/` (versions des actions dans les workflows) |
+
+---
+
 ## 🚦 Roadmap
 
 - [x] Backend + frontend + DB Dockerisés
@@ -397,10 +452,10 @@ montrer qu'un projet école peut avoir un niveau de finition pro.
 - [x] 2FA email
 - [x] Mot de passe oublié
 - [x] UI moderne + animations
-- [ ] Pipeline CI/CD avec scan SAST/DAST (Trivy / Snyk / SonarQube)
+- [x] Monitoring/alerting (Prometheus + Grafana + cAdvisor)
+- [x] Pipeline CI/CD sécurité (Trivy + Gitleaks + Hadolint + npm audit + Dependabot)
 - [ ] Backups automatiques DB + S3
 - [ ] Infrastructure-as-code Terraform (VPC, EC2, SG, IAM)
-- [ ] Monitoring/alerting (CloudWatch ou Grafana)
 
 ---
 
