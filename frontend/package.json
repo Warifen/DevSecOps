@@ -13,7 +13,7 @@
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.18.0",
     "axios": "^1.6.0",
-    "framer-motion": "^11.11.17",
+    "framer-motion": "^12.38.0",
     "lucide-react": "^0.460.0",
     "@fontsource/inter": "^5.1.0",
     "@fontsource/space-grotesk": "^5.1.0",
