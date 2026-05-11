@@ -19,7 +19,7 @@ jobs:
     name: Audit npm › Backend
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: actions/setup-node@v4
         with:
@@ -37,7 +37,7 @@ jobs:
     name: Audit npm › Frontend
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: actions/setup-node@v4
         with:
@@ -55,7 +55,7 @@ jobs:
     name: Détection de secrets › Gitleaks
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0  # historique complet requis pour scanner tous les commits
 
@@ -84,7 +84,7 @@ jobs:
     name: Lint Dockerfiles › Hadolint
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: hadolint/hadolint-action@v3.1.0
         with:
@@ -116,7 +116,7 @@ jobs:
     name: Trivy › Scan filesystem
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -137,7 +137,7 @@ jobs:
     name: Build › Images Docker
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - run: docker build --tag vault-backend:${{ github.sha }} ./backend
 
